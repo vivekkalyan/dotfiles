@@ -47,13 +47,10 @@ nix_eval_checks() {
 }
 
 latest_codex_version() {
-  require_cmd curl
-  require_cmd jq
+  require_cmd gh
 
-  curl -fsSL \
-    -H "Accept: application/vnd.github+json" \
-    https://api.github.com/repos/openai/codex/releases |
-    jq -r '[.[] | select(.draft | not) | select(.prerelease | not) | .tag_name | select(startswith("rust-v"))][0] | sub("^rust-v"; "")'
+  gh api repos/openai/codex/releases \
+    --jq '[.[] | select(.draft | not) | select(.prerelease | not) | .tag_name | select(startswith("rust-v"))][0] | sub("^rust-v"; "")'
 }
 
 latest_claude_version() {
@@ -79,12 +76,17 @@ sha256_sri() {
     --hash-algo sha256 --to sri "$1"
 }
 
-prefetch_hash() {
-  local url="$1"
-  require_cmd jq
+release_asset_hash() {
+  local release_json="$1"
+  local asset_name="$2"
+  local digest
 
-  nix --extra-experimental-features "nix-command flakes" store prefetch-file --json "$url" |
-    jq -r '.hash'
+  digest="$(jq -r --arg name "$asset_name" '.assets[] | select(.name == $name) | .digest // empty' <<<"$release_json")"
+  if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+    echo "dotfiles-update: no sha256 digest for release asset $asset_name" >&2
+    return 1
+  fi
+  sha256_sri "${digest#sha256:}"
 }
 
 update_codex() {
@@ -125,18 +127,18 @@ update_codex() {
     exit 1
   fi
 
-  local codex_file="$repo_dir/nix/packages/codex-bin.nix"
-  local darwin_url="https://github.com/openai/codex/releases/download/rust-v${version}/codex-aarch64-apple-darwin.tar.gz"
-  local darwin_code_mode_host_url="https://github.com/openai/codex/releases/download/rust-v${version}/codex-code-mode-host-aarch64-apple-darwin.tar.gz"
-  local linux_url="https://github.com/openai/codex/releases/download/rust-v${version}/codex-x86_64-unknown-linux-musl.tar.gz"
-  local linux_code_mode_host_url="https://github.com/openai/codex/releases/download/rust-v${version}/codex-code-mode-host-x86_64-unknown-linux-musl.tar.gz"
-  local darwin_hash darwin_code_mode_host_hash linux_hash linux_code_mode_host_hash
+  require_cmd gh
+  require_cmd jq
 
-  echo "Prefetching Codex $version..."
-  darwin_hash="$(prefetch_hash "$darwin_url")"
-  darwin_code_mode_host_hash="$(prefetch_hash "$darwin_code_mode_host_url")"
-  linux_hash="$(prefetch_hash "$linux_url")"
-  linux_code_mode_host_hash="$(prefetch_hash "$linux_code_mode_host_url")"
+  local codex_file="$repo_dir/nix/packages/codex-bin.nix"
+  local release
+  release="$(gh api "repos/openai/codex/releases/tags/rust-v${version}")"
+
+  local darwin_hash darwin_code_mode_host_hash linux_hash linux_code_mode_host_hash
+  darwin_hash="$(release_asset_hash "$release" "codex-aarch64-apple-darwin.tar.gz")"
+  darwin_code_mode_host_hash="$(release_asset_hash "$release" "codex-code-mode-host-aarch64-apple-darwin.tar.gz")"
+  linux_hash="$(release_asset_hash "$release" "codex-x86_64-unknown-linux-musl.tar.gz")"
+  linux_code_mode_host_hash="$(release_asset_hash "$release" "codex-code-mode-host-x86_64-unknown-linux-musl.tar.gz")"
 
   if [ "$dry_run" = "1" ]; then
     cat <<EOF
