@@ -8,15 +8,15 @@
 }:
 
 let
-  version = "2.1.1";
+  version = "2.8.1";
   sources = {
     aarch64-darwin = {
       url = "https://code.kimi.com/kimi-code/binaries/${version}/kimi-code-darwin-arm64";
-      sha256 = "4bab6f96c2c289368b7f05a04f66737c53a59ce740f932d8f149240584758efb";
+      sha256 = "3615f959e5fa46df1a46cedbe2be8628809a2977ca2c5ce1c0115fe40585e768";
     };
     x86_64-linux = {
       url = "https://code.kimi.com/kimi-code/binaries/${version}/kimi-code-linux-x64";
-      sha256 = "66f47536e40b02bb1d577cdd324768f73d39b8b9472e0ca140e73d8e225cd7de";
+      sha256 = "88a9a7788fa4a6d6959b253de118446ec55ce9f106093a318a61bd369d242ad4";
     };
   };
   source =
