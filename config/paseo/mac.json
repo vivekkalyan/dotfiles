@@ -3,6 +3,9 @@
   "version": 1,
   "daemon": {
     "listen": "127.0.0.1:6767",
+    "mcp": {
+      "injectIntoAgents": true
+    },
     "agentProfiles": [
       {
         "id": "agent_profile_mwieitco_5hcvvmpkvnp",
@@ -22,6 +25,17 @@
         "model": "gpt-6.2-sol",
         "modeId": "auto-review",
         "thinkingOptionId": "medium"
+      },
+      {
+        "id": "agent_profile_mwshm3un_p8zb5tliog",
+        "name": "Neon",
+        "provider": "cursor",
+        "model": "gemini-4-neon",
+        "modeId": "agent",
+        "thinkingOptionId": "high",
+        "options": {
+          "auto_accept": true
+        }
       }
     ],
     "cors": {
@@ -224,11 +238,12 @@
         "extends": "acp",
         "label": "Cursor",
         "description": "Cursor's coding agent",
-        "enabled": true,
         "command": [
           "cursor-agent",
           "acp"
-        ]
+        ],
+        "env": {},
+        "enabled": true
       }
     }
   }
