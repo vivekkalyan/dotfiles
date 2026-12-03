@@ -1,0 +1,299 @@
+#!/bin/sh
+# Wrapper around gh that strips agent attribution lines (Made with [Cursor],
+# Generated with, Co-authored-by, Made-with) from PR bodies on `gh pr create`
+# and `gh pr edit`.
+#
+# Set GH_ALLOW_ATTRIBUTION=1 to bypass filtering for a single invocation.
+
+set -eu
+
+# Resolve the real gh binary, skipping this wrapper's directory.
+self_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+real_gh=""
+old_ifs=$IFS
+IFS=:
+for dir in $PATH; do
+  [ -n "$dir" ] || continue
+  [ -d "$dir" ] || continue
+  canon=$(CDPATH= cd -- "$dir" 2>/dev/null && pwd -P) || continue
+  [ "$canon" = "$self_dir" ] && continue
+  if [ -x "$dir/gh" ] && [ ! -d "$dir/gh" ]; then
+    real_gh="$dir/gh"
+    break
+  fi
+done
+IFS=$old_ifs
+
+if [ -z "$real_gh" ]; then
+  printf 'gh wrapper: could not locate real gh binary on PATH\n' >&2
+  exit 127
+fi
+
+if [ "${GH_ALLOW_ATTRIBUTION:-0}" = "1" ]; then
+  exec "$real_gh" "$@"
+fi
+
+# Find the first two subcommands (e.g. `pr create` / `pr edit`), skipping
+# flags that can appear before them such as `-R owner/repo`.
+cmd1=""
+cmd2=""
+skip_next=0
+for arg in "$@"; do
+  if [ "$skip_next" -eq 1 ]; then
+    skip_next=0
+    continue
+  fi
+  case "$arg" in
+    --)
+      break
+      ;;
+    -R|--repo)
+      skip_next=1
+      ;;
+    -*)
+      ;;
+    *)
+      if [ -z "$cmd1" ]; then
+        cmd1=$arg
+      else
+        cmd2=$arg
+        break
+      fi
+      ;;
+  esac
+done
+
+# Fast path: pass every non-PR create/edit command straight through untouched.
+if [ "$cmd1" != "pr" ] || { [ "$cmd2" != "create" ] && [ "$cmd2" != "edit" ]; }; then
+  exec "$real_gh" "$@"
+fi
+
+# Strip attribution lines from stdin and write the cleaned text to stdout.
+# Returns exit code 0 if at least one line was stripped, 1 if unchanged.
+filter_attribution_stream() {
+  awk '
+    /^[[:space:]]*(```|~~~)/ {
+      in_fence = !in_fence
+      lines[++n] = $0
+      next
+    }
+    {
+      l = tolower($0)
+      if (!in_fence && ( \
+          l ~ /^[[:space:]]*(co-authored-by|made-with):/ || \
+          l ~ /^[[:space:]]*([^[:alnum:]]*[[:space:]]*)?generated with[[:space:]]+/ || \
+          l ~ /^[[:space:]]*([^[:alnum:]]*[[:space:]]*)?(made|created) with[[:space:]]+(\[cursor\]\([^)]*\)|cursor)([^[:alnum:]]*[[:space:]]*)?$/)) {
+        stripped = 1
+        next
+      }
+      lines[++n] = $0
+    }
+    END {
+      if (stripped) {
+        while (n > 0 && lines[n] ~ /^[[:space:]]*$/) n--
+        if (n > 0 && lines[n] ~ /^[[:space:]]*---+[[:space:]]*$/) {
+          n--
+          while (n > 0 && lines[n] ~ /^[[:space:]]*$/) n--
+        }
+      }
+      for (i = 1; i <= n; i++) {
+        printf "%s%s", lines[i], (i < n ? "\n" : "")
+      }
+      if (stripped) {
+        exit 0
+      }
+      exit 1
+    }
+  '
+}
+
+tmp_dir=""
+tmp_seq=0
+ensure_tmp_dir() {
+  if [ -z "$tmp_dir" ]; then
+    tmp_dir=$(mktemp -d "${TMPDIR:-/tmp}/gh-body.XXXXXX")
+    trap 'rm -rf "$tmp_dir"' EXIT INT TERM
+  fi
+}
+
+next_tmp_file() {
+  ensure_tmp_dir
+  tmp_seq=$((tmp_seq + 1))
+  tmp_file="$tmp_dir/body-$tmp_seq"
+}
+
+cleaned_body=""
+clean_inline_body() {
+  cleaned_body=$1
+  if out=$(printf '%s\n' "$1" | filter_attribution_stream); then
+    cleaned_body=$out
+  fi
+}
+
+# Clean a body file (or `-` for stdin). Sets `resolved_body_file` in the parent
+# shell so temp directory creation and trap cleanup stay out of subshells.
+resolved_body_file=""
+clean_body_file() {
+  src=$1
+  if [ "$src" = "-" ]; then
+    next_tmp_file
+    raw_tmp=$tmp_file
+    next_tmp_file
+    clean_tmp=$tmp_file
+    cat > "$raw_tmp"
+    if filter_attribution_stream < "$raw_tmp" > "$clean_tmp"; then
+      if [ -s "$clean_tmp" ]; then
+        printf '\n' >> "$clean_tmp"
+      fi
+      resolved_body_file=$clean_tmp
+    else
+      resolved_body_file=$raw_tmp
+    fi
+    return
+  fi
+
+  if [ -r "$src" ]; then
+    next_tmp_file
+    clean_tmp=$tmp_file
+    if filter_attribution_stream < "$src" > "$clean_tmp"; then
+      if [ -s "$clean_tmp" ]; then
+        printf '\n' >> "$clean_tmp"
+      fi
+      resolved_body_file=$clean_tmp
+      return
+    fi
+    rm -f "$clean_tmp"
+  fi
+
+  resolved_body_file=$src
+}
+
+# Rebuild argv, filtering body flags after `pr create` / `pr edit`.
+orig_count=$#
+seen_pr=0
+seen_action=0
+end_opts=0
+expect=""
+pending_flag=""
+i=0
+
+while [ "$i" -lt "$orig_count" ]; do
+  arg=$1
+  shift
+  i=$((i + 1))
+
+  if [ -n "$expect" ]; then
+    mode=$expect
+    expect=""
+    case "$mode" in
+      passthrough_val)
+        set -- "$@" "$arg"
+        ;;
+      body)
+        clean_inline_body "$arg"
+        set -- "$@" "$pending_flag" "$cleaned_body"
+        pending_flag=""
+        ;;
+      body_file)
+        clean_body_file "$arg"
+        set -- "$@" "$pending_flag" "$resolved_body_file"
+        pending_flag=""
+        ;;
+    esac
+    continue
+  fi
+
+  if [ "$seen_action" -eq 0 ]; then
+    case "$arg" in
+      -R|--repo)
+        expect="passthrough_val"
+        set -- "$@" "$arg"
+        ;;
+      -*)
+        set -- "$@" "$arg"
+        ;;
+      pr)
+        if [ "$seen_pr" -eq 0 ]; then
+          seen_pr=1
+        fi
+        set -- "$@" "$arg"
+        ;;
+      create|edit)
+        if [ "$seen_pr" -eq 1 ]; then
+          seen_action=1
+        fi
+        set -- "$@" "$arg"
+        ;;
+      *)
+        set -- "$@" "$arg"
+        ;;
+    esac
+    continue
+  fi
+
+  if [ "$end_opts" -eq 1 ]; then
+    set -- "$@" "$arg"
+    continue
+  fi
+
+  case "$arg" in
+    --)
+      end_opts=1
+      set -- "$@" "$arg"
+      ;;
+    -b|--body)
+      pending_flag=$arg
+      expect="body"
+      ;;
+    --body=*)
+      val=${arg#--body=}
+      clean_inline_body "$val"
+      set -- "$@" "--body=$cleaned_body"
+      ;;
+    -b?*)
+      val=${arg#-b}
+      clean_inline_body "$val"
+      set -- "$@" "-b$cleaned_body"
+      ;;
+    -F|--body-file)
+      pending_flag=$arg
+      expect="body_file"
+      ;;
+    --body-file=*)
+      val=${arg#--body-file=}
+      clean_body_file "$val"
+      set -- "$@" "--body-file=$resolved_body_file"
+      ;;
+    -F?*)
+      val=${arg#-F}
+      clean_body_file "$val"
+      set -- "$@" "-F$resolved_body_file"
+      ;;
+    -[defw]*b)
+      pending_flag=$arg
+      expect="body"
+      ;;
+    -[defw]*F)
+      pending_flag=$arg
+      expect="body_file"
+      ;;
+    -a|--assignee|--attach|-B|--base|-H|--head|-l|--label|-m|--milestone|-p|--project|--recover|-r|--reviewer|-R|--repo|-T|--template|-t|--title|--add-assignee|--add-label|--add-project|--add-reviewer|--remove-assignee|--remove-label|--remove-project|--remove-reviewer)
+      expect="passthrough_val"
+      set -- "$@" "$arg"
+      ;;
+    *)
+      set -- "$@" "$arg"
+      ;;
+  esac
+done
+
+if [ -n "$pending_flag" ]; then
+  set -- "$@" "$pending_flag"
+fi
+
+if [ -n "$tmp_dir" ]; then
+  "$real_gh" "$@"
+  exit $?
+fi
+
+exec "$real_gh" "$@"
