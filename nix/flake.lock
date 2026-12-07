@@ -5,11 +5,11 @@
         "nixpkgs": "nixpkgs"
       },
       "locked": {
-        "lastModified": 1796624483,
-        "narHash": "sha256-IvD3XRfzpyw+TRs1lZBcILsMqfZ7mxSx3cwNBa/AHqI=",
+        "lastModified": 1796625668,
+        "narHash": "sha256-ZPILpXM4F+OJHDezMJVvuV2+FOsMIHGHvxrdAK7jiZY=",
         "ref": "refs/heads/main",
-        "rev": "46de32798c640d18dd8ed5cd4615ff8a5b620e9f",
-        "revCount": 18,
+        "rev": "9040512f278f3e1f1d6ea773c0385e868413cffc",
+        "revCount": 19,
         "type": "git",
         "url": "ssh://git@github.com/vivekkalyan/health.git"
       },
