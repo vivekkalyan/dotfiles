@@ -8,9 +8,10 @@
     nix-darwin.url = "github:nix-darwin/nix-darwin/nix-darwin-26.05";
     nix-darwin.inputs.nixpkgs.follows = "nixpkgs";
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+    health.url = "git+ssh://git@github.com/vivekkalyan/health.git";
   };
 
-  outputs = { self, nixpkgs, nixpkgs-unstable, home-manager, nix-darwin, ... }:
+  outputs = { self, nixpkgs, nixpkgs-unstable, home-manager, nix-darwin, health, ... }:
   let
     darwinSystem = "aarch64-darwin";
     linuxSystem = "x86_64-linux";
@@ -34,6 +35,7 @@
         codex = final.callPackage ./packages/codex-bin.nix { };
         cursor-cli = final.callPackage ./packages/cursor-cli.nix { cursor-cli = unstable.cursor-cli; };
         gh = unstable.gh;
+        health = health.packages.${system}.health;
         herdr = unstable.herdr;
         kimi-code = final.callPackage ./packages/kimi-code-bin.nix { };
         obsidian-headless = final.callPackage ./packages/obsidian-headless.nix { pnpm_10 = unstable.pnpm_10; };

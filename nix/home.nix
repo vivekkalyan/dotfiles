@@ -38,6 +38,7 @@ in
     gh
     git
     gnumake
+    health
     herdr
     jq
     pkgs."kimi-code"
