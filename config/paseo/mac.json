@@ -14,7 +14,8 @@
         "provider": "claude",
         "model": "claude-opus-5-5",
         "modeId": "auto",
-        "thinkingOptionId": "high"
+        "thinkingOptionId": "high",
+        "notes": "Claude Opus 5.5 for design critique, planning, or orchestration when Claude is explicitly preferred over Neon."
       },
       {
         "id": "agent_profile_mwiejk7v_398wxu03gtw",
@@ -24,18 +25,17 @@
         "provider": "codex",
         "model": "gpt-6.2-sol",
         "modeId": "auto-review",
-        "thinkingOptionId": "medium"
+        "thinkingOptionId": "medium",
+        "notes": "Default for narrow, well-scoped implementation, test, and review-fix tasks inside a wt worktree."
       },
       {
         "id": "agent_profile_mwshm3un_p8zb5tliog",
         "name": "Neon",
-        "provider": "cursor",
+        "provider": "cursor-sdk",
         "model": "gemini-4-neon",
-        "modeId": "agent",
+        "modeId": "bypass",
         "thinkingOptionId": "high",
-        "options": {
-          "auto_accept": true
-        }
+        "notes": "Default for interactive main sessions and multi-turn Workstream Leads."
       }
     ],
     "cors": {
@@ -55,6 +55,11 @@
     "task-diffs": {
       "source": "directory",
       "path": "/Users/vkalyan/workspace/personal/agents/paseo-plugins/task-diffs",
+      "enabled": true
+    },
+    "cursor-sdk": {
+      "source": "directory",
+      "path": "/Users/vkalyan/.paseo/plugins/cursor-sdk/e3bdd772-45a3-4fa4-928f-a75c3374ac98/checkout/plugins/cursor-sdk",
       "enabled": true
     }
   },
