@@ -2,10 +2,10 @@
   description = "User-space setup via Home Manager + nix-darwin";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-    home-manager.url = "github:nix-community/home-manager/release-26.05";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
+    home-manager.url = "github:nix-community/home-manager/release-26.11";
     home-manager.inputs.nixpkgs.follows = "nixpkgs";
-    nix-darwin.url = "github:nix-darwin/nix-darwin/nix-darwin-26.05";
+    nix-darwin.url = "github:nix-darwin/nix-darwin/nix-darwin-26.11";
     nix-darwin.inputs.nixpkgs.follows = "nixpkgs";
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
     health.url = "git+ssh://git@github.com/vivekkalyan/health.git";
@@ -45,6 +45,9 @@
         prek = unstable.prek;
         uv = unstable.uv;
         yt-dlp = unstable.yt-dlp;
+      } // nixpkgs.lib.optionalAttrs (system == darwinSystem) {
+        # 26.11's llama-cpp 1.0.0 fails test-quant-type-selection on Apple silicon.
+        whisper-cpp = unstable.whisper-cpp;
       };
 
     mkPkgs = system: import nixpkgs {
