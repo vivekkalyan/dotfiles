@@ -8,11 +8,11 @@
 # Paseo Desktop for the Mac, including the daemon and CLI it bundles. The dev
 # pod runs the npm CLI at the same version through bin/dev-pod-paseo.
 let
-  version = "0.21.6";
+  version = "0.23.2";
   sources = {
     aarch64-darwin = {
       url = "https://github.com/getpaseo/paseo/releases/download/v${version}/Paseo-${version}-arm64.zip";
-      hash = "sha256-ZdYLen2nzAatB83hgiDveEaUuftWVu6i67mlBuwU9dw=";
+      hash = "sha256-5SeL19ekeBi5xEW6SQN+jUQbfOq3QqcDdOwPXDN/EtI=";
     };
   };
   source =

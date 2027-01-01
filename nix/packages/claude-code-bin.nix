@@ -15,15 +15,15 @@
 }:
 
 let
-  version = "2.1.353";
+  version = "2.1.358";
   sources = {
     aarch64-darwin = {
       platform = "darwin-arm64";
-      hash = "sha256-xLWWXdvFoEjwMOSk/8ev5XLIXeET7K8m8e0dvisSXeU=";
+      hash = "sha256-gsCUfiWPKMyFMdbTf7Nn8G8nMcm8BjaKVAOCUMNLjYk=";
     };
     x86_64-linux = {
       platform = "linux-x64";
-      hash = "sha256-bIu/QfaTYuhKtiv8JhzW0ZHejIwAT+TEqTd05MCN85k=";
+      hash = "sha256-tIZ0Brv0BT5ifUZqRt3gi1CZYuTwzSQN7vwI7UQGF9U=";
     };
   };
   source =
